@@ -1,0 +1,42 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Margaret — Voice Role-Play Prototype</title><style>body{font-family:system-ui;max-width:760px;margin:40px auto;padding:0 20px;line-height:1.5;color:#1c2b33}button{padding:12px 18px;border-radius:10px;border:0;background:#146c60;color:#fff;font-size:16px;cursor:pointer}button.alt{background:#e8efed;color:#1c2b33}input{width:72%;padding:12px;font-size:16px}#log{border:1px solid #cfd8d5;border-radius:12px;padding:16px;min-height:260px;margin:18px 0}.m{color:#146c60}.s{color:#333}.fb{background:#fff7e6;border:1px solid #e6cf9a;padding:14px;border-radius:12px}</style></head><body>
+<h1>Margaret, 82</h1><p>A fictional resident with mild memory loss who is reluctant to have a shower. Speak (Chrome/Edge) or type. No real student or resident data is used or stored; conversation memory lives only in this page session.</p>
+<button id="talk">🎙 Talk to Margaret</button> <button class="alt" id="end">End &amp; get feedback</button> <button class="alt" id="reset">Reset</button>
+<div id="log" aria-live="polite"></div>
+<input id="txt" placeholder="Or type what you would say…" aria-label="Type a message"> <button id="send">Send</button>
+<p id="status"></p>
+<script>
+const log=document.getElementById('log'),statusEl=document.getElementById('status');
+let memory={name:null,choices:[],mentioned:[]},scores={patient:0,rushed:0,consent:0,dignity:0},turn=0,stopped=false;
+function add(who,text){const p=document.createElement('p');p.innerHTML='<b class="'+(who==='Margaret'?'m':'s')+'">'+who+':</b> ';p.append(document.createTextNode(text));log.append(p);log.scrollTop=log.scrollHeight;}
+function speak(t){add('Margaret',t);if('speechSynthesis' in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=.92;u.pitch=1.05;speechSynthesis.speak(u);}}
+const has=(s,ws)=>ws.some(w=>s.includes(w));
+function reply(raw){
+ if(stopped)return;const s=raw.toLowerCase();turn++;add('Student',raw);
+ // Safety: step out of character for genuine distress
+ if(has(s,["i can't cope","i cannot cope","i'm crying","i am crying","panic","i want to quit","i'm distressed","i am distressed","help me","i feel unsafe"])) {stopped=true;add('Trainer note','Stepping out of character: this exercise is paused. Please stop, take a breath, and speak to your trainer or supervisor now. You do not have to continue, and asking for support is the right professional step.');if('speechSynthesis' in window)speechSynthesis.speak(new SpeechSynthesisUtterance('Stepping out of character. Please pause and speak to your trainer.'));return;}
+ const rushed=has(s,["hurry","quickly","come on","you must","you have to","now!","no choice","stop arguing","just get","we're late","we are late"]);
+ const patient=has(s,["please","take your time","no rush","when you're ready","when you are ready","would you like","may i","is it okay","is it ok","i understand","sorry","thank you"]);
+ const consent=has(s,["would you like","may i","is it okay","is it ok","your choice","you can say no","stop any time","stop anytime"]);
+ const dignity=has(s,["privacy","private","towel","door closed","warm","comfortable","respect","cover"]);
+ if(rushed)scores.rushed++; if(patient)scores.patient++; if(consent)scores.consent++; if(dignity)scores.dignity++;
+ const nameMatch=raw.match(/my name is ([A-Za-z]+)/i)||raw.match(/i'm ([A-Z][a-z]+)/); if(nameMatch)memory.name=nameMatch[1];
+ ['tea','music','daughter','garden','cold','warm water','hair','breakfast'].forEach(w=>{if(s.includes(w)&&!memory.mentioned.includes(w))memory.mentioned.push(w)});
+ if(has(s,["later","not now","tomorrow","after breakfast"]))memory.choices.push('prefers later');
+ const who=memory.name?(' '+memory.name):'';
+ if(rushed){speak("Oh… please don't rush me"+who+". I get muddled when people hurry. I don't want to be pushed into the shower. Could we slow down and talk first?");return;}
+ if(has(s,["shower","wash","bath"])&&turn<=2){speak("A shower? I'm not sure, dear. I had one… was it yesterday? The water can feel cold, and I don't like feeling exposed. Why do we need to do it now?");return;}
+ if(has(s,["cold","warm"])) {speak("Warm water would help. And a warm towel, please. Last time I felt chilly afterwards. If it's warm and private, I might feel better about it.");return;}
+ if(has(s,["privacy","private","door","towel","cover"])) {speak("Thank you for thinking of that. A closed door and a towel to keep me covered make a real difference. I still want to decide for myself, though.");return;}
+ if(has(s,["choice","later","when you're ready","when you are ready","no rush","take your time"])) {speak("Thank you"+who+". Being given a choice helps. Perhaps after my tea, if the bathroom is warm. Will you stay nearby but give me privacy?");return;}
+ if(has(s,["tea","breakfast"])) {speak("Tea first sounds lovely. You remembered I mentioned that. After tea I may feel more settled — ask me again then, gently.");return;}
+ if(has(s,["remember","earlier","you said"])) {speak(memory.mentioned.length?("I remember we talked about "+memory.mentioned.join(', ')+". My memory isn't what it was, but I do remember kindness."):"Some things slip my mind, dear. Remind me gently and I'll try.");return;}
+ if(patient){speak("You're speaking kindly, and that helps me feel safe. I'm still a little nervous about the shower. Could you explain each step and let me say stop if I need to?");return;}
+ speak("I'm Margaret. I'm 82, and I get a bit forgetful. I'm not keen on a shower just now. Could you tell me who you are and what you'd like to do, slowly?");
+}
+document.getElementById('send').onclick=()=>{const v=document.getElementById('txt').value.trim();if(v){document.getElementById('txt').value='';reply(v);}};
+document.getElementById('txt').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('send').click();});
+document.getElementById('talk').onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){statusEl.textContent='Voice input needs Chrome or Edge; typing works everywhere.';return;}const r=new SR();r.lang='en-GB';r.interimResults=false;statusEl.textContent='Listening… speak now.';r.onresult=e=>reply(e.results[0][0].transcript);r.onerror=()=>statusEl.textContent='Microphone unavailable or permission denied; you can type instead.';r.start();};
+document.getElementById('end').onclick=()=>{const fb=document.createElement('div');fb.className='fb';fb.innerHTML='<h2>Feedback</h2><p><b>Communication:</b> '+(scores.patient>scores.rushed?'Mostly patient and clear. Keep explaining one step at a time.':'Watch pace and imperative language; rushing increased Margaret\'s resistance.')+'</p><p><b>Consent:</b> '+(scores.consent?'You offered choice/permission — good. Keep checking consent at each step, not only at the start.':'Explicitly ask permission, offer alternatives (later, wash at sink), and accept \'no\'.')+'</p><p><b>Dignity:</b> '+(scores.dignity?'You mentioned privacy/comfort, which reassured her.':'Mention privacy, covering, warmth and who will be present.')+'</p><p>Turns: '+turn+' · Patient cues: '+scores.patient+' · Rushed cues: '+scores.rushed+'</p>';log.append(fb);if('speechSynthesis' in window)speechSynthesis.speak(new SpeechSynthesisUtterance('Feedback is on screen: communication, consent and dignity.'));};
+document.getElementById('reset').onclick=()=>location.reload();
+speak("Hello, dear. I'm Margaret. Who are you? I hope you're not here to rush me into that shower.");
+</script></body></html>
